@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PATHFINDER — Monochrome Algorithm Visualizer</title>
+  <meta name="description" content="High-contrast monochrome pathfinding algorithm visualizer featuring A*, Dijkstra, BFS, DFS, Greedy Best-First Search, weighted nodes, and maze generators.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top HUD / Control Bar -->
+    <header class="hud" role="banner">
+      <div class="hud-left">
+        <div class="brand" aria-label="Pathfinder Visualizer">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-text">PATHFINDER</span>
+        </div>
+
+        <div class="divider" aria-hidden="true"></div>
+
+        <!-- Algorithm & Heuristic -->
+        <label class="control-group" title="Select pathfinding algorithm">
+          <span class="control-label">ALGO</span>
+          <select id="algorithm-select" class="mono-select" aria-label="Pathfinding algorithm">
+            <option value="astar">A* Search</option>
+            <option value="dijkstra">Dijkstra</option>
+            <option value="bfs">BFS</option>
+            <option value="dfs">DFS</option>
+            <option value="greedy">Greedy Best-First</option>
+          </select>
+        </label>
+
+        <label class="control-group" id="heuristic-group" title="Heuristic function (A* and Greedy Best-First)">
+          <span class="control-label">HEUR</span>
+          <select id="heuristic-select" class="mono-select" aria-label="Heuristic function">
+            <option value="manhattan">Manhattan</option>
+            <option value="euclidean">Euclidean</option>
+            <option value="chebyshev">Chebyshev</option>
+          </select>
+        </label>
+
+        <div class="divider" aria-hidden="true"></div>
+
+        <!-- Grid Size Preset -->
+        <div class="control-group" role="group" aria-label="Grid density">
+          <span class="control-label">GRID</span>
+          <div class="segmented" id="grid-size-group">
+            <button type="button" class="seg-btn" data-size="small" title="Small grid (29×15)">S</button>
+            <button type="button" class="seg-btn is-active" data-size="medium" title="Medium grid (51×25)">M</button>
+            <button type="button" class="seg-btn" data-size="large" title="Large grid (75×35)">L</button>
+          </div>
+        </div>
+
+        <!-- Brush Tool -->
+        <div class="control-group" role="group" aria-label="Brush tool">
+          <span class="control-label">BRUSH</span>
+          <div class="segmented" id="brush-group">
+            <button type="button" class="seg-btn is-active" data-brush="wall" title="Draw or erase walls (Left drag)">WALL</button>
+            <button type="button" class="seg-btn" data-brush="weight" title="Paint weighted nodes (Cost: 5)">WT·5</button>
+            <button type="button" class="seg-btn" data-brush="erase" title="Erase walls and weights">ERASE</button>
+          </div>
+        </div>
+
+        <div class="divider" aria-hidden="true"></div>
+
+        <!-- Maze & Pattern Generator -->
+        <div class="control-group" title="Generate maze or random wall pattern">
+          <span class="control-label">MAZE</span>
+          <select id="maze-select" class="mono-select" aria-label="Maze pattern generator">
+            <option value="recursive-division">Recursive Div</option>
+            <option value="randomized-dfs">Randomized DFS</option>
+            <option value="random-scatter">Random Scatter</option>
+          </select>
+          <button type="button" id="btn-generate-maze" class="btn btn-secondary btn-compact" title="Generate selected maze">GEN</button>
+        </div>
+
+        <div class="control-group density-control is-hidden" id="density-group" title="Random wall scatter density">
+          <span class="control-label">DENS</span>
+          <input type="range" id="density-slider" class="mono-slider density-slider" min="10" max="60" step="5" value="30" aria-label="Random wall density">
+          <span class="slider-value" id="density-value">30%</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <!-- Speed Control -->
+        <div class="control-group speed-group" title="Animation speed">
+          <span class="control-label">SPD</span>
+          <input type="range" id="speed-slider" class="mono-slider" min="1" max="5" step="1" value="4" aria-label="Animation speed">
+          <span class="slider-value" id="speed-value">FAST</span>
+        </div>
+
+        <div class="divider" aria-hidden="true"></div>
+
+        <!-- Playback Controls -->
+        <div class="playback-group">
+          <button type="button" id="btn-run" class="btn btn-primary" title="Visualize / Pause / Resume (Space)">RUN</button>
+          <button type="button" id="btn-step" class="btn btn-secondary" title="Step forward one node">STEP</button>
+          <button type="button" id="btn-clear-path" class="btn btn-ghost" title="Clear visited & path, keep walls (C)">CLEAR PATH</button>
+          <button type="button" id="btn-clear-board" class="btn btn-ghost" title="Reset entire grid (R)">RESET</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Subtle Visual Legend Strip -->
+    <div class="legend-bar" aria-label="Grid legend">
+      <div class="legend-items">
+        <span class="legend-item"><span class="swatch swatch-start" aria-hidden="true"></span>START</span>
+        <span class="legend-item"><span class="swatch swatch-end" aria-hidden="true"></span>END</span>
+        <span class="legend-item"><span class="swatch swatch-wall" aria-hidden="true"></span>WALL</span>
+        <span class="legend-item"><span class="swatch swatch-weight" aria-hidden="true"></span>WEIGHT (5)</span>
+        <span class="legend-item"><span class="swatch swatch-frontier" aria-hidden="true"></span>FRONTIER</span>
+        <span class="legend-item"><span class="swatch swatch-visited" aria-hidden="true"></span>VISITED</span>
+        <span class="legend-item"><span class="swatch swatch-path" aria-hidden="true"></span>PATH</span>
+      </div>
+      <div class="legend-meta">
+        <span id="unweighted-notice" class="notice-badge is-hidden" title="Current algorithm ignores node weights during search">UNWEIGHTED SEARCH</span>
+        <span class="legend-hint">DRAG S/E TO MOVE · RIGHT-CLICK TO ERASE</span>
+      </div>
+    </div>
+
+    <!-- Main Interactive Canvas Area -->
+    <main class="canvas-stage" id="canvas-stage">
+      <canvas id="grid-canvas" aria-label="Interactive pathfinding grid. Click and drag to draw walls or move start and end nodes."></canvas>
+    </main>
+
+    <!-- Live Telemetry Strip -->
+    <footer class="telemetry" role="contentinfo" aria-live="polite">
+      <div class="telemetry-metrics">
+        <div class="metric metric-status">
+          <span class="metric-label">STATUS</span>
+          <span class="status-display">
+            <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+            <span class="metric-value" id="stat-status">IDLE</span>
+          </span>
+        </div>
+        <div class="divider-sm" aria-hidden="true"></div>
+        <div class="metric">
+          <span class="metric-label">VISITED</span>
+          <span class="metric-value" id="stat-visited">0</span>
+        </div>
+        <div class="divider-sm" aria-hidden="true"></div>
+        <div class="metric">
+          <span class="metric-label">PATH LENGTH</span>
+          <span class="metric-value" id="stat-length">—</span>
+        </div>
+        <div class="divider-sm" aria-hidden="true"></div>
+        <div class="metric">
+          <span class="metric-label">TOTAL COST</span>
+          <span class="metric-value" id="stat-cost">—</span>
+        </div>
+        <div class="divider-sm" aria-hidden="true"></div>
+        <div class="metric">
+          <span class="metric-label">TIME</span>
+          <span class="metric-value" id="stat-time">0.00 ms</span>
+        </div>
+      </div>
+
+      <div class="telemetry-shortcuts" aria-hidden="true">
+        <span class="shortcut"><kbd>SPACE</kbd> RUN/PAUSE</span>
+        <span class="shortcut"><kbd>C</kbd> CLEAR PATH</span>
+        <span class="shortcut"><kbd>R</kbd> RESET</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Zero-build modular scripts (works seamlessly over file:// and HTTP) -->
+  <script src="js/heap.js" defer></script>
+  <script src="js/grid.js" defer></script>
+  <script src="js/algorithms.js" defer></script>
+  <script src="js/mazes.js" defer></script>
+  <script src="js/renderer.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
